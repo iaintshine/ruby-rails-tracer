@@ -41,7 +41,17 @@ module ActiveRecord
       end
 
       def start_span(operation_name, tracer: OpenTracing.global_tracer, active_span: nil, start_time: Time.now, **fields)
-        connection_config = ::ActiveRecord::Base.connection_config
+        if ::ActiveRecord::Base.respond_to?(:connection_db_config)
+          config = ::ActiveRecord::Base.connection_db_config
+          adapter  = config.adapter
+          database = config.database
+          username = config.configuration_hash[:username] || 'unknown'
+        else
+          config   = ::ActiveRecord::Base.connection_config
+          adapter  = config.fetch(:adapter)
+          database = config.fetch(:database)
+          username = config.fetch(:username, 'unknown')
+        end
 
         span = tracer.start_span(operation_name || DEFAULT_OPERATION_NAME,
                                  child_of: active_span.respond_to?(:call) ? active_span.call : active_span,
@@ -49,9 +59,9 @@ module ActiveRecord
                                  tags: {
                                   'component' => 'ActiveRecord',
                                   'span.kind' => 'client',
-                                  'db.user' => connection_config.fetch(:username, 'unknown'),
-                                  'db.instance' => connection_config.fetch(:database),
-                                  'db.vendor' => connection_config.fetch(:adapter),
+                                  'db.user' => username,
+                                  'db.instance' => database,
+                                  'db.vendor' => adapter,
                                   'db.connection_id' => fields.fetch(:connection_id, 'unknown'),
                                   'db.cached' => fields.fetch(:cached, false),
                                   'db.statement' => fields.fetch(:sql),
