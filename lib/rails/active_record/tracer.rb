@@ -31,7 +31,7 @@ module ActiveRecord
                           start_time: start,
                           sql: payload.fetch(:sql),
                           cached: payload.fetch(:cached, false),
-                          connection_id: payload.fetch(:connection_id))
+                          connection_id: (payload[:connection_id] || payload[:connection]&.object_id || 'unknown'))
 
         if payload[:exception]
           Rails::Tracer::SpanHelpers.set_error(span, payload[:exception_object] || payload[:exception])
@@ -39,7 +39,6 @@ module ActiveRecord
 
         span.finish(end_time: finish)
       end
-
 
       def start_span(operation_name, tracer: OpenTracing.global_tracer, active_span: nil, start_time: Time.now, **fields)
         connection_config = ::ActiveRecord::Base.connection_config
